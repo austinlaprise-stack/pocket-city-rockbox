@@ -74,7 +74,8 @@ jobs:
         working-directory: rockbox-src/build-ipod6g
         run: |
           arm-elf-eabi-gcc --version
-          make -j2 "$PWD/apps/plugins/pocket_city.rock"
+          make -j2
+          test -s "$PWD/apps/plugins/pocket_city.rock"
           test -s apps/plugins/pocket_city.rock
 
       - name: Upload playable plugin
