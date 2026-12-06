@@ -227,11 +227,12 @@ enum plugin_status plugin_start(const void *parameter)
             continue;
         }
         switch (button) {
+        case BUTTON_LEFT:
         case BUTTON_SCROLL_BACK: player_x -= 8; break;
         case BUTTON_SCROLL_FWD:  player_x += 8; break;
-        case BUTTON_UP:
+        case BUTTON_RIGHT:
             speed += 5; if (speed > 100) speed = 100; break;
-        case BUTTON_DOWN:
+        case BUTTON_PLAY:
             speed -= 8; if (speed < 0) speed = 0; break;
         case BUTTON_SELECT:
             speed += 18; if (speed > 100) speed = 100;
