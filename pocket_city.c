@@ -13,7 +13,8 @@
 struct car { int x, y, active, lane; };
 static struct car traffic[TRAFFIC_COUNT];
 static int player_x, speed, distance, cash, wanted, health, frame_no;
-static bool mission_done, busted;
+static bool mission_done, busted, cruise;
+static int steer_target;
 
 static void color(int r, int g, int b)
 {
@@ -28,7 +29,8 @@ static void text(int x, int y, const char *s)
 static void reset_game(void)
 {
     int i;
-    player_x = LCD_WIDTH / 2;
+    player_x = steer_target = LCD_WIDTH / 2;
+    cruise = true;
     speed = distance = cash = wanted = frame_no = 0;
     health = 100;
     mission_done = busted = false;
@@ -179,7 +181,10 @@ static void update_game(void)
 {
     int i, limit = LCD_WIDTH / 2 - 35;
     if (speed > 0) distance += speed / 8 + 1;
-    if (speed > 0 && frame_no % 12 == 0) speed--;
+    if (cruise && speed < 65 && frame_no % 3 == 0) speed++;
+    if (!cruise && speed > 0 && frame_no % 8 == 0) speed--;
+    player_x += (steer_target - player_x) / 3;
+    if (player_x != steer_target && steer_target-player_x<3 && steer_target-player_x>-3) player_x=steer_target;
     for (i = 0; i < TRAFFIC_COUNT; i++) {
         if (!traffic[i].active && (frame_no + i * 19) % 53 == 0) {
             traffic[i].active = true;
@@ -201,6 +206,8 @@ static void update_game(void)
             }
         }
     }
+    if (steer_target < LCD_WIDTH / 2 - limit) steer_target = LCD_WIDTH / 2 - limit;
+    if (steer_target > LCD_WIDTH / 2 + limit) steer_target = LCD_WIDTH / 2 + limit;
     if (player_x < LCD_WIDTH / 2 - limit) player_x = LCD_WIDTH / 2 - limit;
     if (player_x > LCD_WIDTH / 2 + limit) player_x = LCD_WIDTH / 2 + limit;
     if (!mission_done && distance > 900) {
@@ -254,15 +261,20 @@ enum plugin_status plugin_start(const void *parameter)
             continue;
         }
         switch (button) {
-        case BUTTON_LEFT:
-        case BUTTON_SCROLL_BACK: player_x -= 8; break;
-        case BUTTON_SCROLL_FWD:  player_x += 8; break;
+        case BUTTON_SCROLL_BACK:
+        case BUTTON_SCROLL_BACK | BUTTON_REPEAT: steer_target -= 12; break;
+        case BUTTON_SCROLL_FWD:
+        case BUTTON_SCROLL_FWD | BUTTON_REPEAT: steer_target += 12; break;
         case BUTTON_RIGHT:
-            speed += 5; if (speed > 100) speed = 100; break;
-        case BUTTON_PLAY:
-            speed -= 8; if (speed < 0) speed = 0; break;
+        case BUTTON_RIGHT | BUTTON_REPEAT:
+            speed += 7; if (speed > 100) speed = 100; break;
+        case BUTTON_LEFT:
+        case BUTTON_LEFT | BUTTON_REPEAT:
+            cruise = false;
+            speed -= 12; if (speed < 0) speed = 0; break;
+        case BUTTON_PLAY: cruise = !cruise; break;
         case BUTTON_SELECT:
-            speed += 18; if (speed > 100) speed = 100;
+            speed += 25; if (speed > 100) speed = 100;
             if (wanted < 5) wanted++;
             break;
         default: break;
