@@ -26,7 +26,7 @@ jobs:
 
       - name: Cache ARM compiler
         id: compiler-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: /opt/rockbox-toolchain
           key: rockbox-arm-gcc-9.5-v1
@@ -37,10 +37,22 @@ jobs:
           if [ ! -x /opt/rockbox-toolchain/bin/arm-elf-eabi-gcc ]; then
             sudo mkdir -p /opt/rockbox-toolchain
             sudo chown -R "$(id -u):$(id -g)" /opt/rockbox-toolchain
-            bash tools/rockboxdev.sh --target=a --prefix=/opt/rockbox-toolchain
+            sed -i "s|https://mirrors.kernel.org/gnu|https://ftp.gnu.org/gnu|g" tools/rockboxdev.sh
+            for attempt in 1 2 3; do
+              bash tools/rockboxdev.sh --target=a --prefix=/opt/rockbox-toolchain || true
+              if /opt/rockbox-toolchain/bin/arm-elf-eabi-gcc --version; then break; fi
+              sleep 10
+            done
           fi
           /opt/rockbox-toolchain/bin/arm-elf-eabi-gcc --version
           echo "/opt/rockbox-toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Save verified compiler
+        if: steps.compiler-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /opt/rockbox-toolchain
+          key: rockbox-arm-gcc-9.5-v1
 
       - name: Register Pocket City plugin
         run: |
