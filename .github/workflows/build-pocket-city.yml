@@ -46,7 +46,7 @@ jobs:
       - name: Compile Pocket City plugin
         working-directory: rockbox-src/build-ipod6g
         run: |
-          make -j2 apps/plugins/pocket_city.rock
+          make -j2 "$PWD/apps/plugins/pocket_city.rock"
           test -s apps/plugins/pocket_city.rock
 
       - name: Upload playable plugin
