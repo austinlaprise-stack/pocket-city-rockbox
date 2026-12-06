@@ -5,7 +5,6 @@
  * GPL-2.0-or-later.
  */
 #include "plugin.h"
-PLUGIN_HEADER
 
 #define ROAD_TOP 54
 #define TRAFFIC_COUNT 3
