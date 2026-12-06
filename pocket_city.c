@@ -66,11 +66,40 @@ for(x=cx-sw/2;x<cx+sw/2;x++){if(x<0||x>=W||z>=depth[x/2])continue;
 col(28,30,30);rect(x,base-2,1,3);
 if(a[j].kind==1){col(175,45+j*12,38);rect(x,base-sh,1,sh-2);if(ab(x-cx)>sw/3){col(20,22,25);rect(x,base-sh/4,1,sh/4);}if(ab(x-cx)<sw/3){col(65,100,125);rect(x,base-sh,1,sh/3);}if(ab(x-cx)>sw/4){col(240,60,35);rect(x,base-sh/3,1,2);}else{col(210,210,195);rect(x,base-sh/5,1,2);}}
 else{
-int q=ab(x-cx),step=(tick/5+j)&1;
-if(q<sw/3){col(a[j].kind==2?28:65+j*9,a[j].kind==2?45:95,a[j].kind==2?95:125);rect(x,base-sh*3/4,1,sh*5/12);}
-if(q>=sw/3){col(180,135,100);rect(x,base-sh*2/3,1,sh/3);}
-if(q<sw/4){col(185,145,110);rect(x,base-sh,1,sh/5);col(45,35,28);rect(x,base-sh,1,sh/16);}
-if(q<sw/3&&q>sw/12){col(35,40,48);rect(x,base-sh/3,1,sh/3-((x<cx)==step?sh/12:0));}
+int u=(x-cx)*100/sw, q=ab(u), step=(tick/4+j)%4;
+int skin=125+(j*29)%90, shirtR=55+(j*43)%130, shirtG=55+(j*67)%130, shirtB=65+(j*31)%120;
+int facing=((a[j].dir-ang+32)&31), front=facing>10&&facing<22;
+int light=100-z/180;if(light<55)light=55;
+if(a[j].kind==2){shirtR=35;shirtG=52;shirtB=95;}
+/* Shoes, independently animated legs, fitted torso, neck and head. */
+if(q<34&&q>5){
+int stride=((u<0)?step:3-step)*sh/55;
+col(43*light/100,49*light/100,58*light/100);
+rect(x,base-sh*39/100,1,sh*37/100-stride);
+col(24,25,27);rect(x,base-sh/20-stride,1,sh/20+1);
+}
+if(q<35){
+col(shirtR*light/100,shirtG*light/100,shirtB*light/100);
+rect(x,base-sh*76/100,1,sh*39/100);
+if(q>25){col(shirtR*light/140,shirtG*light/140,shirtB*light/140);rect(x,base-sh*70/100,1,sh*28/100);}
+if(q<6){col(shirtR*light/120,shirtG*light/120,shirtB*light/120);rect(x,base-sh*70/100,1,sh*30/100);}
+}
+if(q>=35&&q<49){
+int swing=(u<0?step:3-step)*sh/60;
+col(shirtR*light/100,shirtG*light/100,shirtB*light/100);rect(x,base-sh*73/100+swing,1,sh/7);
+col(skin*light/100,(skin*3/4)*light/100,(skin*3/5)*light/100);rect(x,base-sh*59/100+swing,1,sh/6);
+}
+if(q<12){col(skin*light/100,skin*3*light/400,skin*3*light/500);rect(x,base-sh*81/100,1,sh/12);}
+if(q<23){
+int curve=q*q*sh/65000;
+col(skin*light/100,skin*3*light/400,skin*3*light/500);rect(x,base-sh+curve,1,sh*19/100-curve*2);
+col(35+j%3*20,28+j%3*13,24+j%3*9);rect(x,base-sh+curve,1,sh/19+1);
+if(front&&q>5&&q<14&&sh>35){col(35,32,30);rect(x,base-sh*92/100,1,1);}
+if(front&&q<9&&sh>50){col(100,65,55);rect(x,base-sh*85/100,1,1);}
+if(a[j].kind==2){col(25,38,65);rect(x,base-sh,1,sh/17+1);}
+}
+if(a[j].kind==2&&u>8&&u<18){col(220,190,70);rect(x,base-sh*68/100,1,sh/28+1);}
+
 }
 }}
 if(car>=0){col(110,25,22);rect(W/4,H-35,W/2,35);col(190,45,35);rect(W/3,H-40,W/3,12);col(20,23,25);rect(W/2-25,H-23,50,23);}
