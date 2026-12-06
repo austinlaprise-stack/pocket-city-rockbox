@@ -6,8 +6,8 @@
  */
 #include "plugin.h"
 
-#define ROAD_TOP 54
-#define TRAFFIC_COUNT 3
+#define ROAD_TOP 76
+#define TRAFFIC_COUNT 6
 #define FRAME_WAIT (HZ / 25)
 
 struct car { int x, y, active, lane; };
@@ -25,21 +25,6 @@ static void text(int x, int y, const char *s)
     rb->lcd_putsxy(x, y, s);
 }
 
-static void building(int x, int y, int w, int h, int shade)
-{
-    color(shade, shade, shade);
-    rb->lcd_fillrect(x, y, w, h);
-    color(18, 22, 30);
-    rb->lcd_drawrect(x, y, w, h);
-    color(230, 190, 95);
-    if (w > 12 && h > 20) {
-        int xx, yy;
-        for (yy = y + 7; yy < y + h - 5; yy += 13)
-            for (xx = x + 4; xx < x + w - 4; xx += 10)
-                rb->lcd_fillrect(xx, yy, 4, 5);
-    }
-}
-
 static void reset_game(void)
 {
     int i;
@@ -51,76 +36,118 @@ static void reset_game(void)
         traffic[i].active = false;
 }
 
-static void draw_city(void)
-{
-    int y, phase = (distance / 3) % 24;
-    int cx = LCD_WIDTH / 2;
-    color(28, 42, 65);
-    rb->lcd_fillrect(0, 0, LCD_WIDTH, ROAD_TOP);
-    color(52, 67, 82);
-    rb->lcd_fillrect(0, 31, 35, 23);
-    rb->lcd_fillrect(39, 21, 27, 33);
-    rb->lcd_fillrect(LCD_WIDTH - 68, 27, 30, 27);
-    rb->lcd_fillrect(LCD_WIDTH - 34, 17, 34, 37);
-
-    color(65, 75, 65);
-    rb->lcd_fillrect(0, ROAD_TOP, LCD_WIDTH, LCD_HEIGHT - ROAD_TOP);
-    color(35, 38, 42);
-    for (y = ROAD_TOP; y < LCD_HEIGHT; y++) {
-        int half = 19 + (LCD_WIDTH / 2 - 31) * (y - ROAD_TOP) /
-                   (LCD_HEIGHT - ROAD_TOP);
-        rb->lcd_drawline(cx - half, y, cx + half, y);
-    }
-    color(230, 220, 150);
-    rb->lcd_drawline(cx - 19, ROAD_TOP, 12, LCD_HEIGHT - 1);
-    rb->lcd_drawline(cx + 19, ROAD_TOP, LCD_WIDTH - 12, LCD_HEIGHT - 1);
-    color(245, 225, 150);
-    for (y = 0; y < 7; y++) {
-        int yy = ROAD_TOP + ((y * 29 + phase) % (LCD_HEIGHT - ROAD_TOP));
-        int half = 2 + (yy - ROAD_TOP) / 18;
-        rb->lcd_fillrect(cx - half / 2, yy, half, 5);
-    }
-    building(3, 20 + phase * 2 - 22, 24, 40, 72);
-    building(32, 20 + phase * 2 - 42, 19, 60, 88);
-    building(LCD_WIDTH - 27, 20 + phase * 2 - 30, 24, 48, 76);
-    building(LCD_WIDTH - 54, 20 + phase * 2 - 51, 20, 69, 92);
-}
-
-static void draw_player(void)
-{
-    int x = player_x, y = LCD_HEIGHT - 42;
-    color(20, 20, 20);
-    rb->lcd_fillrect(x - 18, y + 17, 36, 7);
-    color(185, 35, 35);
-    rb->lcd_fillrect(x - 16, y, 32, 22);
-    color(235, 70, 48);
-    rb->lcd_fillrect(x - 12, y - 4, 24, 9);
-    color(70, 120, 145);
-    rb->lcd_fillrect(x - 9, y - 2, 18, 6);
-    color(15, 15, 18);
-    rb->lcd_fillrect(x - 19, y + 4, 4, 12);
-    rb->lcd_fillrect(x + 15, y + 4, 4, 12);
-    color(255, 235, 150);
-    rb->lcd_fillrect(x - 13, y + 17, 6, 3);
-    rb->lcd_fillrect(x + 7, y + 17, 6, 3);
-}
-
-static void draw_traffic(void)
+/* Integer perspective projection, painter's order, no floating point. */
+static int project(int z) { return 12000 / (z + 80); }
+static int roadhalf(int y) { return 10 + (y - ROAD_TOP) * 140 / (LCD_HEIGHT - ROAD_TOP); }
+static void quad(int a,int b,int c,int d,int y,int h)
 {
     int i;
-    for (i = 0; i < TRAFFIC_COUNT; i++) {
-        int w, h, x, y;
-        if (!traffic[i].active) continue;
-        x = traffic[i].x; y = traffic[i].y;
-        w = 12 + y / 18; h = 9 + y / 20;
-        color(25, 25, 30);
-        rb->lcd_fillrect(x - w/2 - 2, y + h - 2, w + 4, 4);
-        color(traffic[i].lane ? 40 : 45,
-              traffic[i].lane ? 75 : 105,
-              traffic[i].lane ? 135 : 175);
-        rb->lcd_fillrect(x - w/2, y, w, h);
-        color(150, 190, 210);
-        rb->lcd_fillrect(x - w/3, y + 2, (w * 2) / 3, 3);
+    if(h<1) return;
+    for(i=0;i<h;i++) {
+        int l=a+(c-a)*i/h, r=b+(d-b)*i/h;
+        if(y+i>=0 && y+i<LCD_HEIGHT) rb->lcd_drawline(l,y+i,r,y+i);
+    }
+}
+static void draw_city(void)
+{
+    int y,i,side,z,p,x,w,h,base,shade,xx,yy;
+    int cx=LCD_WIDTH/2;
+    for(y=0;y<ROAD_TOP;y+=3) {
+        color(85+y,125+y,175+y/2);
+        rb->lcd_fillrect(0,y,LCD_WIDTH,3);
+    }
+    for(i=0;i<24;i++) {
+        h=12+(i*37)%45;
+        color(100+i%3*12,120+i%3*10,137+i%3*9);
+        rb->lcd_fillrect(i*14,ROAD_TOP-h,12,h);
+    }
+    for(y=ROAD_TOP;y<LCD_HEIGHT;y++) {
+        int half=roadhalf(y);
+        color(105,112,105); rb->lcd_drawline(0,y,LCD_WIDTH-1,y);
+        color(160,157,147); rb->lcd_drawline(cx-half-10,y,cx+half+10,y);
+        shade=48+(y%3)*2;
+        color(shade,shade+2,shade+5); rb->lcd_drawline(cx-half,y,cx+half,y);
+        color(205,205,190);
+        rb->lcd_drawpixel(cx-half+2,y); rb->lcd_drawpixel(cx+half-2,y);
+    }
+    for(i=15;i>=0;i--) {
+        z=40+i*90-distance%90; if(z<0) continue;
+        p=project(z); base=ROAD_TOP+p;
+        if(base>=LCD_HEIGHT) continue;
+        w=1+p/35; h=1+p*p/1600;
+        color(235,220,160);
+        rb->lcd_fillrect(cx-w/2,base,w,h);
+        for(side=-1;side<=1;side+=2) {
+            x=cx+side*(roadhalf(base)+p/3+9);
+            w=4+p/2; h=p*(2+((i+distance/90+side+31)%3))/2;
+            shade=95+((i+distance/90+side+31)%4)*18;
+            color(43,47,48);
+            quad(x-w/2,x+w/2,x-w/2+side*p/4,x+w/2+side*p/4,base,3+p/10);
+            color(shade-28,shade-24,shade-18);
+            quad(x-w/2,x+w/2,x-w/2+side*p/5,x+w/2+side*p/5,base-h,h);
+            color(shade,shade+5,shade+9);
+            rb->lcd_fillrect(x-w/2,base-h,w,h);
+            color(185,194,198);
+            rb->lcd_drawline(x-w/2,base-h,x+w/2,base-h);
+            if(w>9) {
+                int step=4+p/13;
+                for(yy=base-h+3;yy<base-3;yy+=step)
+                    for(xx=x-w/2+3;xx<x+w/2-2;xx+=step) {
+                        color(48,72,91);
+                        rb->lcd_fillrect(xx,yy,step/2,step/2);
+                    }
+            }
+            if(p>15) {
+                x=cx+side*(roadhalf(base)+5);
+                color(55,60,64);
+                rb->lcd_drawline(x,base,x,base-p/2);
+                rb->lcd_drawline(x,base-p/2,x-side*p/8,base-p/2);
+                color(240,235,198);
+                rb->lcd_fillrect(x-side*p/8-1,base-p/2,3,2);
+            }
+        }
+    }
+}
+static void render_car(int x,int y,int w,int r,int g,int b)
+{
+    int h=w/2;
+    if(w<4) return;
+    color(28,29,31); quad(x-w/2-3,x+w/2+3,x-w/2-5,x+w/2+5,y+h-3,5);
+    color(16,17,19);
+    rb->lcd_fillrect(x-w/2-2,y+h/3,4,h-2);
+    rb->lcd_fillrect(x+w/2-2,y+h/3,4,h-2);
+    color(r,g,b);
+    quad(x-w/3,x+w/3,x-w/2,x+w/2,y-h/3,h/2+1);
+    color(42,65,83);
+    quad(x-w/4,x+w/4,x-w/3,x+w/3,y-h/4,h/3+1);
+    color(r,g,b);
+    quad(x-w/2,x+w/2,x-w/2+1,x+w/2-1,y+h/6,h*2/3);
+    color(r/2,g/2,b/2);
+    rb->lcd_fillrect(x-w/2+1,y+h*2/3,w-2,h/3);
+    color(240,55,40);
+    rb->lcd_fillrect(x-w/2+2,y+h/2,w/5+1,2+h/10);
+    rb->lcd_fillrect(x+w/2-w/5-3,y+h/2,w/5+1,2+h/10);
+    color(220,220,205);
+    rb->lcd_fillrect(x-w/10,y+h*2/3,w/5+1,2+h/12);
+    color(85,89,92);
+    rb->lcd_drawline(x-w/2+2,y+h-1,x+w/2-2,y+h-1);
+}
+static void draw_player(void)
+{
+    render_car(player_x,LCD_HEIGHT-48,54,190,45,32);
+}
+static void draw_traffic(void)
+{
+    int i,j,order[TRAFFIC_COUNT],t,y,w;
+    for(i=0;i<TRAFFIC_COUNT;i++) order[i]=i;
+    for(i=0;i<TRAFFIC_COUNT;i++) for(j=i+1;j<TRAFFIC_COUNT;j++)
+        if(traffic[order[i]].y>traffic[order[j]].y) {
+            t=order[i];order[i]=order[j];order[j]=t;
+        }
+    for(j=0;j<TRAFFIC_COUNT;j++) {
+        i=order[j]; if(!traffic[i].active) continue;
+        y=traffic[i].y; w=5+(y-ROAD_TOP)*42/(LCD_HEIGHT-ROAD_TOP);
+        render_car(traffic[i].x,y,w, i%3==0?175:55,i%3==1?155:85,i%3==2?175:100);
     }
 }
 
@@ -152,7 +179,7 @@ static void update_game(void)
 {
     int i, limit = LCD_WIDTH / 2 - 35;
     if (speed > 0) distance += speed / 8 + 1;
-    if (speed < 100 && frame_no % 3 == 0) speed++;
+    if (speed > 0 && frame_no % 12 == 0) speed--;
     for (i = 0; i < TRAFFIC_COUNT; i++) {
         if (!traffic[i].active && (frame_no + i * 19) % 53 == 0) {
             traffic[i].active = true;
@@ -161,10 +188,11 @@ static void update_game(void)
             traffic[i].x = LCD_WIDTH / 2 + (traffic[i].lane ? 20 : -20);
         }
         if (traffic[i].active) {
-            traffic[i].y += 1 + speed / 18;
+            traffic[i].y += speed ? 1 + (speed * (traffic[i].y - ROAD_TOP + 20)) / 2200 : 0;
+            traffic[i].x = LCD_WIDTH / 2 + (traffic[i].lane ? 1 : -1) * roadhalf(traffic[i].y) / 2;
             if (traffic[i].y > LCD_HEIGHT - 35) {
-                if (traffic[i].x > player_x - 18 &&
-                    traffic[i].x < player_x + 18) {
+                if (traffic[i].x > player_x - 30 &&
+                    traffic[i].x < player_x + 30) {
                     health -= 18;
                     speed = 15;
                     if (wanted < 5) wanted++;
