@@ -182,22 +182,44 @@ col(235,235,235);rb->lcd_putsxy(4,4,"POCKET LOS SANTOS");
 rb->lcd_putsxy(4,32,mission==0?"JOB 1: Steal a car":mission==1?"JOB 2: Drive to park":mission==2?"JOB 3: Lose the cops":"FREE ROAM");
 if(dead){col(25,25,25);rect(0,H/2-20,W,40);col(230,55,55);rb->lcd_putsxy(W/2-25,H/2-5,"WASTED");}rb->lcd_update();
 }
+/* Original procedural audio, stereo 44.1 kHz PCM, double buffered. */
+#define AUDIO_FRAMES 1024
+static int16_t audio_buf[2][AUDIO_FRAMES*2] __attribute__((aligned(32)));
+static volatile int audio_engine=0,audio_siren=0,audio_intro=1,audio_event=0;
+static unsigned audio_phase=0,audio_low=0,audio_time=0,audio_rng=1234567;
+static int audio_index=0,audio_left=0,audio_kind=0;
+static void audio_more(const void **start,size_t *size){
+int i,v,noise,f,env;int16_t *out=audio_buf[audio_index];
+static const int notes[]={110,110,131,98,110,165,131,98};
+if(audio_event){audio_kind=audio_event;audio_event=0;audio_left=audio_kind==1?6500:audio_kind==4?18000:3500;}
+for(i=0;i<AUDIO_FRAMES;i++){
+audio_rng=audio_rng*1664525u+1013904223u;noise=(int)((audio_rng>>20)&4095)-2048;v=0;
+if(audio_intro){f=notes[(audio_time/11025)%8];audio_low+=f*97;v+=sint[(audio_low>>12)&31]*2;v+=sint[(audio_low>>11)&31]/2;if(audio_time%11025<1800)v+=noise/2;}
+else {if(audio_engine){audio_low+=(55+audio_engine)*97;v+=sint[(audio_low>>12)&31]*2+noise/5;}
+if(audio_siren){f=650+ab((int)((audio_time/32)%800)-400);audio_phase+=f*97;v+=sint[(audio_phase>>12)&31]*2;}}
+if(audio_left>0){env=audio_left;audio_left--;if(audio_kind==1)v+=noise*env/1500;else if(audio_kind==4)v+=sint[(audio_time/45)&31]*env/9000;else v+=noise*env/3500;}
+if(v>12000)v=12000;if(v< -12000)v=-12000;out[i*2]=out[i*2+1]=v;audio_time++;
+}
+*start=out;*size=sizeof(audio_buf[0]);audio_index^=1;
+}
+static void audio_start(void){rb->audio_stop();rb->pcm_set_frequency(44100);rb->pcm_play_data(audio_more,NULL,0);}
+static void audio_stop(void){rb->pcm_play_stop();}
 enum plugin_status plugin_start(const void *parameter){
-int b,n,xx,yy;unsigned i;(void)parameter;
-while(1){int y;for(y=0;y<H;y+=4){col(30+y/3,55+y/4,85+y/5);rect(0,y,W,4);}col(28,38,49);for(y=0;y<12;y++)rect(y*29,H/2-(y*37%95),24,H/2+95);col(12,17,22);rect(0,H-62,W,62);col(245,245,245);rb->lcd_putsxy(W/2-65,35,"POCKET LOS SANTOS");col(105,195,120);rb->lcd_putsxy(W/2-32,55,"V3  STORY");col(255,255,255);rb->lcd_putsxy(15,H-48,"SELECT  -  STORY MODE");rb->lcd_putsxy(15,H-28,"MENU    -  EXIT");rb->lcd_update();b=rb->button_get(true);if(b==BUTTON_MENU)return PLUGIN_OK;if(b==BUTTON_SELECT)break;}
+int b,n,xx,yy;unsigned i;(void)parameter;audio_start();
+while(1){int y;for(y=0;y<H;y+=4){col(30+y/3,55+y/4,85+y/5);rect(0,y,W,4);}col(28,38,49);for(y=0;y<12;y++)rect(y*29,H/2-(y*37%95),24,H/2+95);col(12,17,22);rect(0,H-62,W,62);col(245,245,245);rb->lcd_putsxy(W/2-65,35,"POCKET LOS SANTOS");col(105,195,120);rb->lcd_putsxy(W/2-32,55,"V4  STORY");col(255,255,255);rb->lcd_putsxy(15,H-48,"SELECT  -  STORY MODE");rb->lcd_putsxy(15,H-28,"MENU    -  EXIT");rb->lcd_update();b=rb->button_get(true);if(b==BUTTON_MENU){audio_stop();return PLUGIN_OK;}if(b==BUTTON_SELECT){audio_intro=0;audio_event=2;break;}}
 while(1){
-render();b=rb->button_get_w_tmo(HZ/20);if(b==BUTTON_MENU)return PLUGIN_OK;
+render();b=rb->button_get_w_tmo(HZ/20);if(b==BUTTON_MENU){audio_stop();return PLUGIN_OK;}
 b &= ~BUTTON_REPEAT;
 if(b==BUTTON_SCROLL_FWD)ang=(ang+1)&31;
 if(b==BUTTON_SCROLL_BACK)ang=(ang+31)&31;
-if(b==BUTTON_RIGHT){if(car>=0){vel+=24;if(vel>150)vel=150;}else {move(140);walkphase=(walkphase+4)&31;}}
-if(b==BUTTON_LEFT){if(car>=0){vel-=45;if(vel<0)vel=0;}else {move(-100);walkphase=(walkphase+28)&31;}}
-if(b==BUTTON_PLAY){if(car>=0)vel=0;else if(ammo>0){int best=-1,bd=8192,fx=sint[(ang+8)&31],fy=sint[ang],dx,dy,z,lat;ammo--;flash=2;crime(2);for(i=0;i<ACOUNT;i++){if(a[i].kind<0||a[i].kind==1||a[i].kind==3)continue;dx=a[i].x-px;dy=a[i].y-py;z=(dx*fx+dy*fy)/FP;lat=(-dx*fy+dy*fx)/FP;if(z>0&&z<bd&&ab(lat)<220&&sight(px,py,a[i].x,a[i].y)){best=i;bd=z;}}if(best>=0){crime(a[best].kind==2?22:12);a[best].kind=-1;fall[best]=24;cash+=25;}}}
+if(b==BUTTON_RIGHT){if(car>=0){vel+=24;if(vel>150)vel=150;}else {move(140);audio_event=2;walkphase=(walkphase+4)&31;}}
+if(b==BUTTON_LEFT){if(car>=0){vel-=45;if(vel<0)vel=0;}else {move(-100);audio_event=2;walkphase=(walkphase+28)&31;}}
+if(b==BUTTON_PLAY){if(car>=0)vel=0;else if(ammo>0){int best=-1,bd=8192,fx=sint[(ang+8)&31],fy=sint[ang],dx,dy,z,lat;ammo--;audio_event=1;flash=2;crime(2);for(i=0;i<ACOUNT;i++){if(a[i].kind<0||a[i].kind==1||a[i].kind==3)continue;dx=a[i].x-px;dy=a[i].y-py;z=(dx*fx+dy*fy)/FP;lat=(-dx*fy+dy*fx)/FP;if(z>0&&z<bd&&ab(lat)<220&&sight(px,py,a[i].x,a[i].y)){best=i;bd=z;}}if(best>=0){crime(a[best].kind==2?22:12);a[best].kind=-1;fall[best]=24;cash+=25;}}}
 if(flash>0&&b!=BUTTON_PLAY)flash--;
 if(b==BUTTON_SELECT){if(car>=0){xx=px-sint[ang]*700/FP;yy=py+sint[(ang+8)&31]*700/FP;if(freepos(xx,yy)){a[car].x=px;a[car].y=py;a[car].dir=ang;px=xx;py=yy;car=-1;vel=0;}}else{n=nearcar();if(n>=0){car=n;px=a[n].x;py=a[n].y;ang=a[n].dir;crime(5);if(mission==0){mission=1;cash+=100;}}}}
-if(hitcool>0)hitcool--;if(car>=0){move(vel);if(vel>55){for(i=0;i<ACOUNT;i++)if((a[i].kind==0||a[i].kind==2)&&ab(a[i].x-px)+ab(a[i].y-py)<330){crime(a[i].kind==2?22:12);a[i].kind=-1;fall[i]=24;vel=vel*3/4;cash+=20;}}a[car].x=px;a[car].y=py;a[car].dir=ang;if(vel>0&&tick%5==0)vel--;}
+if(hitcool>0)hitcool--;if(car>=0){move(vel);if(vel>55){for(i=0;i<ACOUNT;i++)if((a[i].kind==0||a[i].kind==2)&&ab(a[i].x-px)+ab(a[i].y-py)<330){crime(a[i].kind==2?22:12);a[i].kind=-1;fall[i]=24;audio_event=3;vel=vel*3/4;cash+=20;}}a[car].x=px;a[car].y=py;a[car].dir=ang;if(vel>0&&tick%5==0)vel--;}
 for(i=0;i<ACOUNT;i++)if(a[i].kind==0||a[i].kind==2){if(a[i].kind==2&&wanted){int best=0,score=-2147483647,k,s;for(k=0;k<32;k+=4){s=(px-a[i].x)*sint[(k+8)&31]+(py-a[i].y)*sint[k];if(s>score){score=s;best=k;}}a[i].dir=best;if(ab(px-a[i].x)+ab(py-a[i].y)<600&&tick%10==0){health-=5+wanted*2;if(health<=0){health=0;dead=1;}}}xx=a[i].x+sint[(a[i].dir+8)&31]*(a[i].kind==2&&wanted?40+wanted*9:18)/FP;yy=a[i].y+sint[a[i].dir]*(a[i].kind==2&&wanted?45:18)/FP;if(freepos(xx,yy)){a[i].x=xx;a[i].y=yy;}else a[i].dir=(a[i].dir+8)&31;}
 if(mission==1&&car>=0&&px>9*FP&&px<15*FP&&py>9*FP&&py<15*FP){mission=2;cash+=250;}for(i=0;i<ACOUNT;i++){if(fall[i]>0)fall[i]--;if(a[i].kind==3&&wanted){int k,best=-1,score=-2147483647,s,dx,dy;for(k=0;k<32;k+=4){dx=sint[(k+8)&31]*(65+wanted*12)/FP;dy=sint[k]*(65+wanted*12)/FP;if(!freepos(a[i].x+dx,a[i].y+dy))continue;s=(px-a[i].x)*sint[(k+8)&31]+(py-a[i].y)*sint[k];if(s>score){score=s;best=k;}}if(best>=0){a[i].dir=best;a[i].x+=sint[(best+8)&31]*(65+wanted*12)/FP;a[i].y+=sint[best]*(65+wanted*12)/FP;}if(ab(a[i].x-px)+ab(a[i].y-py)<700&&tick%12==0){health-=wanted*3;if(health<=0){health=0;dead=1;}}}}
-if(wanted){int seen=0;for(i=0;i<ACOUNT;i++)if((a[i].kind==2||a[i].kind==3)&&ab(a[i].x-px)+ab(a[i].y-py)<4200&&sight(a[i].x,a[i].y,px,py))seen=1;if(seen){quiet=0;searching=0;}else{searching=1;if(++quiet>100+wanted*35){wanted=0;heat=0;quiet=0;searching=0;}}}if(mission==2&&!wanted){mission=3;cash+=500;}if(dead){render();rb->sleep(HZ*2);dead=0;health=100;wanted=0;heat=0;searching=0;quiet=0;ammo=30;cash=cash>100?cash-100:0;px=2500;py=1500;car=-1;vel=0;for(i=16;i<20;i++){a[i].kind=2;fall[i]=0;}}tick++;
+if(wanted){int seen=0;for(i=0;i<ACOUNT;i++)if((a[i].kind==2||a[i].kind==3)&&ab(a[i].x-px)+ab(a[i].y-py)<4200&&sight(a[i].x,a[i].y,px,py))seen=1;if(seen){quiet=0;searching=0;}else{searching=1;if(++quiet>100+wanted*35){wanted=0;heat=0;quiet=0;searching=0;}}}if(mission==2&&!wanted){mission=3;cash+=500;}if(dead){audio_event=4;render();rb->sleep(HZ*2);dead=0;health=100;wanted=0;heat=0;searching=0;quiet=0;ammo=30;cash=cash>100?cash-100:0;px=2500;py=1500;car=-1;vel=0;for(i=16;i<20;i++){a[i].kind=2;fall[i]=0;}}audio_engine=car>=0?25+vel:0;audio_siren=wanted&&!searching;tick++;
 }
 }
