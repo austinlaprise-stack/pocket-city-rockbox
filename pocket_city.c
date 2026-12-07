@@ -204,9 +204,23 @@ if(v>12000)v=12000;if(v< -12000)v=-12000;out[i*2]=out[i*2+1]=v;audio_time++;
 }
 static void audio_start(void){rb->audio_stop();rb->pcm_set_frequency(44100);rb->pcm_play_data(audio_more,NULL,0);}
 static void audio_stop(void){rb->pcm_play_stop();}
+/* Original animated opening, rendered at native LCD resolution. */
+static void cinematic(void){
+int f,x,y,j,xx,hh,b,fade;
+for(f=0;f<100;f++){
+b=rb->button_get_w_tmo(0);if(b==BUTTON_SELECT||b==BUTTON_MENU)break;
+for(y=0;y<H;y+=3){col(22+y/2,34+y/3,65+y/5);rect(0,y,W,3);}
+for(j=0;j<18;j++){xx=((j*43-f*2+800)%800)-120;hh=45+(j*73%110);col(42,49,65);rect(xx,H-65-hh,39,hh+65);for(y=H-60-hh;y<H-65;y+=12)for(x=xx+5;x<xx+35;x+=10){col(115+(j%3)*25,105,76);rect(x,y,4,5);}}
+col(22,24,30);rect(0,H-53,W,53);col(190,177,110);for(x=-40;x<W;x+=65)rect(x+(f*5)%65,H-23,30,3);
+xx=W-f*5;col(30,35,45);rect(xx,H-53,88,24);col(175,185,195);rect(xx+8,H-49,70,15);col(30,42,58);rect(xx+25,H-64,38,16);col(12,14,18);rect(xx+12,H-35,14,14);rect(xx+65,H-35,14,14);
+if(f%8<4){col(255,35,35);rect(xx+28,H-69,14,5);col(85,30,35);rect(0,0,W,5);}else{col(35,105,255);rect(xx+43,H-69,14,5);col(30,50,100);rect(0,0,W,5);}
+if(f>35){fade=(f-35)*12;if(fade>255)fade=255;col(12,17,24);rect(0,H/2-32,W,64);col(fade,fade,fade);rb->lcd_putsxy(W/2-65,H/2-15,"POCKET LOS SANTOS");col(fade/2,fade,fade/2);rb->lcd_putsxy(W/2-40,H/2+6,"A CITY OF CRIME");}
+col(0,0,0);rect(0,0,W,12);rect(0,H-12,W,12);col(190,190,190);rb->lcd_putsxy(W-100,H-11,"SELECT: SKIP");
+rb->lcd_update();rb->sleep(HZ/20);
+}}
 enum plugin_status plugin_start(const void *parameter){
-int b,n,xx,yy;unsigned i;(void)parameter;audio_start();
-while(1){int y;for(y=0;y<H;y+=4){col(30+y/3,55+y/4,85+y/5);rect(0,y,W,4);}col(28,38,49);for(y=0;y<12;y++)rect(y*29,H/2-(y*37%95),24,H/2+95);col(12,17,22);rect(0,H-62,W,62);col(245,245,245);rb->lcd_putsxy(W/2-65,35,"POCKET LOS SANTOS");col(105,195,120);rb->lcd_putsxy(W/2-32,55,"V4  STORY");col(255,255,255);rb->lcd_putsxy(15,H-48,"SELECT  -  STORY MODE");rb->lcd_putsxy(15,H-28,"MENU    -  EXIT");rb->lcd_update();b=rb->button_get(true);if(b==BUTTON_MENU){audio_stop();return PLUGIN_OK;}if(b==BUTTON_SELECT){audio_intro=0;audio_event=2;break;}}
+int b,n,xx,yy;unsigned i;(void)parameter;audio_start();cinematic();
+while(1){int y;for(y=0;y<H;y+=4){col(30+y/3,55+y/4,85+y/5);rect(0,y,W,4);}col(28,38,49);for(y=0;y<12;y++)rect(y*29,H/2-(y*37%95),24,H/2+95);col(12,17,22);rect(0,H-62,W,62);col(245,245,245);rb->lcd_putsxy(W/2-65,35,"POCKET LOS SANTOS");col(105,195,120);rb->lcd_putsxy(W/2-32,55,"V4.1  STORY");col(255,255,255);rb->lcd_putsxy(15,H-48,"SELECT  -  STORY MODE");rb->lcd_putsxy(15,H-28,"MENU    -  EXIT");rb->lcd_update();b=rb->button_get(true);if(b==BUTTON_MENU){audio_stop();return PLUGIN_OK;}if(b==BUTTON_SELECT){audio_intro=0;audio_event=2;break;}}
 while(1){
 render();b=rb->button_get_w_tmo(HZ/20);if(b==BUTTON_MENU){audio_stop();return PLUGIN_OK;}
 b &= ~BUTTON_REPEAT;
