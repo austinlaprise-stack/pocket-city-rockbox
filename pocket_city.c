@@ -202,8 +202,8 @@ if(v>12000)v=12000;if(v< -12000)v=-12000;out[i*2]=out[i*2+1]=v;audio_time++;
 }
 *start=out;*size=sizeof(audio_buf[0]);audio_index^=1;
 }
-static void audio_start(void){rb->audio_stop();rb->pcm_set_frequency(44100);rb->pcm_play_data(audio_more,NULL,0);}
-static void audio_stop(void){rb->pcm_play_stop();}
+static void audio_start(void){rb->audio_stop();rb->pcm_set_frequency(44100);rb->pcm_play_data(audio_more,NULL,NULL,0);}
+static void game_audio_stop(void){rb->pcm_play_stop();}
 /* Original animated opening, rendered at native LCD resolution. */
 static void cinematic(void){
 int f,x,y,j,xx,hh,b,fade;
@@ -220,9 +220,9 @@ rb->lcd_update();rb->sleep(HZ/20);
 }}
 enum plugin_status plugin_start(const void *parameter){
 int b,n,xx,yy;unsigned i;(void)parameter;audio_start();cinematic();
-while(1){int y;for(y=0;y<H;y+=4){col(30+y/3,55+y/4,85+y/5);rect(0,y,W,4);}col(28,38,49);for(y=0;y<12;y++)rect(y*29,H/2-(y*37%95),24,H/2+95);col(12,17,22);rect(0,H-62,W,62);col(245,245,245);rb->lcd_putsxy(W/2-65,35,"POCKET LOS SANTOS");col(105,195,120);rb->lcd_putsxy(W/2-32,55,"V4.1  STORY");col(255,255,255);rb->lcd_putsxy(15,H-48,"SELECT  -  STORY MODE");rb->lcd_putsxy(15,H-28,"MENU    -  EXIT");rb->lcd_update();b=rb->button_get(true);if(b==BUTTON_MENU){audio_stop();return PLUGIN_OK;}if(b==BUTTON_SELECT){audio_intro=0;audio_event=2;break;}}
+while(1){int y;for(y=0;y<H;y+=4){col(30+y/3,55+y/4,85+y/5);rect(0,y,W,4);}col(28,38,49);for(y=0;y<12;y++)rect(y*29,H/2-(y*37%95),24,H/2+95);col(12,17,22);rect(0,H-62,W,62);col(245,245,245);rb->lcd_putsxy(W/2-65,35,"POCKET LOS SANTOS");col(105,195,120);rb->lcd_putsxy(W/2-32,55,"V4.1  STORY");col(255,255,255);rb->lcd_putsxy(15,H-48,"SELECT  -  STORY MODE");rb->lcd_putsxy(15,H-28,"MENU    -  EXIT");rb->lcd_update();b=rb->button_get(true);if(b==BUTTON_MENU){game_audio_stop();return PLUGIN_OK;}if(b==BUTTON_SELECT){audio_intro=0;audio_event=2;break;}}
 while(1){
-render();b=rb->button_get_w_tmo(HZ/20);if(b==BUTTON_MENU){audio_stop();return PLUGIN_OK;}
+render();b=rb->button_get_w_tmo(HZ/20);if(b==BUTTON_MENU){game_audio_stop();return PLUGIN_OK;}
 b &= ~BUTTON_REPEAT;
 if(b==BUTTON_SCROLL_FWD)ang=(ang+1)&31;
 if(b==BUTTON_SCROLL_BACK)ang=(ang+31)&31;
